@@ -281,7 +281,14 @@ class IndicLIDService:
         return label
 
     def predict_fasttext(self, model, text: str):
-        """Return the top fastText label and its raw score."""
+        """Return the top fastText label and its raw score.
+
+        fastText accepts one line per prediction. PDF extraction can produce
+        line breaks inside a detected language segment, so collapse all
+        whitespace before passing text to the model.
+        """
+
+        text = " ".join(text.split())
 
         labels, scores = model.predict(text, k=1)
 

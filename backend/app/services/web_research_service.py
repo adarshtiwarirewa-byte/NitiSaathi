@@ -189,6 +189,28 @@ English-language official sources where useful.
             ),
         )
     except Exception as exc:
+        error_text = str(exc)
+        status_code = getattr(exc, "code", None)
+        is_quota_error = (
+            status_code == 429
+            or "RESOURCE_EXHAUSTED" in error_text.upper()
+        )
+
+        if is_quota_error:
+            logger.warning(
+                "Google Search grounding quota unavailable (model=%s)",
+                MODEL_NAME,
+            )
+            raise WebResearchUnavailableError(
+                "Web research could not run because this Google project has "
+                "no available Search grounding quota. The configured Gemini "
+                "3.8 Flash model requires a paid-tier Google AI Studio project "
+                "for Google Search; Free-tier projects cannot use this API "
+                "feature. In AI Studio, enable billing or check the project's "
+                "Rate Limit page. To continue without Google Search, select "
+                "or upload a PDF in NitiSaathi and ask about that document."
+            ) from exc
+
         logger.exception(
             "Google Search grounding failed (model=%s, exception=%s)",
             MODEL_NAME,
@@ -197,7 +219,7 @@ English-language official sources where useful.
         # The Google SDK error text normally contains the actionable HTTP
         # status/reason. Bound it and redact any API-key-shaped strings before
         # returning a useful local-development diagnostic to the UI.
-        detail = str(exc).replace("\\n", " ").strip()[:600]
+        detail = error_text.replace("\\n", " ").strip()[:600]
         import re
         detail = re.sub(r"AIza[0-9A-Za-z_-]{20,}", "[REDACTED_API_KEY]", detail)
         if not detail:

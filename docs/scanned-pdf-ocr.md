@@ -15,7 +15,7 @@ The backend currently maps English, Hindi, Bengali, Gujarati, Kannada, Marathi, 
 `POST /documents/upload` accepts multipart form data:
 
 - `file`: a PDF (existing 20 MB backend limit)
-- `document_language`: the source document language, such as `en-IN`, `hi-IN`, `ta-IN`, or `bn-IN`. It defaults to `en-IN` for existing clients. Mixed English/Hindi pages can use `en-IN+hi-IN`.
+- `document_language`: the source document language, such as `en-IN`, `hi-IN`, `ta-IN`, or `bn-IN`. It defaults to `auto`, which selects OCR languages from the page script. Mixed English/Hindi pages can use `en-IN+hi-IN`.
 
 The frontend should send the language in which the PDF is written. This is an OCR hint; IndicLID still detects languages from the extracted chunks afterward.
 
