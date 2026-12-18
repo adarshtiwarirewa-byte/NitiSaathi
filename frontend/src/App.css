@@ -109,6 +109,9 @@ main { width: 100%; max-width: 1320px; margin: 0 auto; padding: 0 5%; }
 .ask-button:active:not(:disabled) { transform: translateY(0); }
 .ask-button:disabled { cursor: not-allowed; opacity: .62; box-shadow: none; }
 .document-select { margin-bottom: 2px; }
+.remove-document-button { width: 100%; min-height: 34px; margin-top: 8px; border: 1px solid #ecd6d2; border-radius: 8px; background: #fff8f6; color: #8b4841; font: inherit; font-size: 10px; font-weight: 700; cursor: pointer; }
+.remove-document-button:hover:not(:disabled) { border-color: #d9aaa3; background: #fff1ee; }
+.remove-document-button:disabled { cursor: progress; opacity: .6; }
 .or-divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 12px; color: #91a096; font-size: 9px; font-weight: 800; letter-spacing: 1px; }
 .or-divider::before, .or-divider::after { height: 1px; flex: 1; background: #e9eee9; content: ""; }
 .secondary-button, .listen-button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 42px; border: 1px solid #d5e4d7; border-radius: 10px; background: #f2f7f1; color: #285b45; padding: 11px 15px; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; transition: border-color 160ms ease,background 160ms ease,box-shadow 160ms ease,transform 160ms ease; }

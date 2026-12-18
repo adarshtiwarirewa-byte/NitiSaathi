@@ -68,6 +68,7 @@ TEST_CASES = [
     "text, expected_language, expected_model",
     TEST_CASES,
 )
+@pytest.mark.integration
 def test_language_detection(
     indiclid_service,
     text,
@@ -81,6 +82,7 @@ def test_language_detection(
     assert isinstance(result["detection_raw_score"], float)
 
 
+@pytest.mark.integration
 def test_empty_text_rejected(indiclid_service):
     with pytest.raises(ValueError):
         indiclid_service.detect("   ")

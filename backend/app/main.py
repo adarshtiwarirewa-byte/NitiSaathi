@@ -1,12 +1,20 @@
 
 from contextlib import asynccontextmanager
+import os
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
+
+from backend.app.services.indiclid_service import missing_model_paths
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(PROJECT_ROOT / ".env")
 
 from backend.app.api.documents import router as documents_router
 from backend.app.api.research import router as research_router
-from backend.app.services.indiclid_service import IndicLIDService
 
 
 @asynccontextmanager
@@ -81,7 +89,21 @@ def home():
 
 @app.get("/health")
 def health_check():
+    """Report API health separately from optional feature configuration."""
+    provider = os.getenv("LLM_PROVIDER", "sarvam").strip().lower()
+    if provider == "gemini":
+        primary_answer_key_configured = bool(os.getenv("GEMINI_API_KEY"))
+    elif provider == "sarvam":
+        primary_answer_key_configured = bool(os.getenv("SARVAM_API_KEY"))
+    else:
+        primary_answer_key_configured = False
     return {
         "status": "healthy",
         "application": "NitiSaathi",
+        "capabilities": {
+            "pdf_language_detection": not missing_model_paths(),
+            "document_answers": primary_answer_key_configured,
+            "web_research": bool(os.getenv("GEMINI_API_KEY")),
+            "text_to_speech": bool(os.getenv("SARVAM_API_KEY")),
+        },
     }

@@ -10,6 +10,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 CHROMA_DIR = PROJECT_ROOT / "data" / "chroma"
 
 MODEL_NAME = "intfloat/multilingual-e5-small"
+COLLECTION_NAME = "niti_saathi_documents"
 
 LANGUAGE_METADATA_FIELDS = (
     "language_label",
@@ -40,7 +41,7 @@ def get_collection():
     )
 
     collection = client.get_or_create_collection(
-        name="niti_saathi_documents",
+        name=COLLECTION_NAME,
         metadata={"hnsw:space": "cosine"}
     )
 
@@ -110,3 +111,25 @@ def index_chunks(chunks: list[dict]) -> dict:
         "indexed_chunks": len(chunks),
         "document_id": chunks[0]["document_id"]
     }
+
+
+def delete_document_chunks(document_id: str) -> int:
+    """Delete all indexed passages belonging to one local document."""
+    if not CHROMA_DIR.exists():
+        return 0
+
+    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    existing = {
+        getattr(item, "name", item)
+        for item in client.list_collections()
+    }
+    if COLLECTION_NAME not in existing:
+        return 0
+
+    collection = client.get_collection(name=COLLECTION_NAME)
+    before = collection.count()
+    if before == 0:
+        return 0
+
+    collection.delete(where={"document_id": document_id})
+    return before - collection.count()

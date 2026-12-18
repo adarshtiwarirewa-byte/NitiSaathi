@@ -22,7 +22,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 
 
 def _fallback_enabled() -> bool:
-    return os.getenv("LLM_FALLBACK_ENABLED", "true").strip().lower() in {
+    return os.getenv("LLM_FALLBACK_ENABLED", "false").strip().lower() in {
         "1", "true", "yes", "on"
     }
 

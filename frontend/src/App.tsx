@@ -270,6 +270,49 @@ function App() {
     return data.documents;
   };
 
+  const removeDocument = async (id: string) => {
+    const selected = documents.find((document) => document.document_id === id);
+    const name = selected?.filename ?? "this policy";
+    if (!window.confirm(`Remove ${name} and its saved local data?`)) return;
+
+    stopSpeech();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/documents/${id}`, {
+        method: "DELETE",
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(
+          getApiErrorMessage(payload, "Could not remove this saved policy."),
+        );
+      }
+
+      if (documentId === id) {
+        setDocumentId("");
+        setAnswer(null);
+        setPage(null);
+        setPageDocumentId("");
+      }
+      try {
+        await refreshDocuments();
+        setNotice(`${name} and its saved local data were removed.`);
+      } catch {
+        setError(`${name} was removed, but the policy library could not refresh.`);
+      }
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Could not remove this saved policy.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const stopSpeech = () => {
     speechAbortRef.current?.abort();
     speechAbortRef.current = null;
@@ -290,11 +333,29 @@ function App() {
       try {
         const response = await fetch(`${API_URL}/health`);
         if (!response.ok) throw new Error("Backend unavailable");
+        const health = (await response.json()) as {
+          capabilities?: Record<string, boolean>;
+        };
         await refreshDocuments();
 
         if (mounted) {
           // No auto-selected PDF: an empty selection starts web research.
           setApiStatus("online");
+          const capabilities = health.capabilities ?? {};
+          const setupNotes: string[] = [];
+          if (capabilities.pdf_language_detection === false) {
+            setupNotes.push("PDF upload needs the local IndicLID model files.");
+          }
+          if (capabilities.document_answers === false) {
+            setupNotes.push("PDF answers need the configured answer-provider key.");
+          }
+          if (capabilities.web_research === false) {
+            setupNotes.push("Web research needs GEMINI_API_KEY.");
+          }
+          if (capabilities.text_to_speech === false) {
+            setupNotes.push("Read-aloud needs SARVAM_API_KEY.");
+          }
+          setNotice(setupNotes.join(" "));
         }
       } catch {
         if (mounted) setApiStatus("offline");
@@ -577,7 +638,7 @@ function App() {
     apiStatus === "checking"
       ? "Connecting"
       : apiStatus === "online"
-        ? "System online"
+        ? "API online"
         : "Backend offline";
 
   return (
@@ -592,7 +653,9 @@ function App() {
         </a>
         <div className="api-indicator">
           <span className={`status-dot ${apiStatus}`} />
-          {statusLabel}
+          <span title="This checks the API process. Provider access and quota are checked when you use a feature.">
+            {statusLabel}
+          </span>
         </div>
       </header>
 
@@ -671,6 +734,16 @@ function App() {
                       </option>
                     ))}
                   </select>
+                  {documentId && (
+                    <button
+                      className="remove-document-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void removeDocument(documentId)}
+                    >
+                      Remove selected policy
+                    </button>
+                  )}
                   <div className="or-divider"><span>OR ADD A POLICY</span></div>
                 </>
               )}
