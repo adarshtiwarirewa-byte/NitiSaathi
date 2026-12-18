@@ -4,12 +4,13 @@ from pathlib import Path
 from uuid import uuid4
 from typing import TYPE_CHECKING
 import json
+import logging
 
 import pymupdf as fitz
 from fastapi import HTTPException, UploadFile
 
 from backend.app.services.chunking import create_chunks
-from backend.app.services.vector_store import index_chunks
+from backend.app.services.vector_store import delete_document_chunks, index_chunks
 from backend.app.models.policy import PolicyDocument
 if TYPE_CHECKING:
     from backend.app.services.indiclid_service import IndicLIDService
@@ -27,6 +28,7 @@ PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 
 MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB
 MIN_NATIVE_TEXT_CHARS = 30
+logger = logging.getLogger(__name__)
 
 
 def _needs_ocr(page: fitz.Page, native_text: str) -> bool:
@@ -269,21 +271,34 @@ async def ingest_pdf(
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
 
     pdf_path = UPLOAD_DIR / f"{document_id}.pdf"
-    pdf_path.write_bytes(content)
-
     json_path = PROCESSED_DIR / f"{document_id}.json"
-    json_path.write_text(
-        json.dumps(extracted_data, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-
     chunks_path = PROCESSED_DIR / f"{document_id}_chunks.json"
-    chunks_path.write_text(
-        json.dumps(chunks, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
 
-    indexing_result = index_chunks(chunks)
+    try:
+        pdf_path.write_bytes(content)
+        json_path.write_text(
+            json.dumps(extracted_data, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        chunks_path.write_text(
+            json.dumps(chunks, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        indexing_result = index_chunks(chunks)
+    except Exception as exc:
+        for path in (pdf_path, json_path, chunks_path):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                logger.exception("Could not clean up failed upload file %s", path)
+        try:
+            delete_document_chunks(document_id)
+        except Exception:
+            logger.exception("Could not roll back failed upload index %s", document_id)
+        raise HTTPException(
+            status_code=503,
+            detail="The PDF was read, but its local search index could not be saved. Try again.",
+        ) from exc
 
     successful_ocr_methods = {
         "tesseract_ocr",

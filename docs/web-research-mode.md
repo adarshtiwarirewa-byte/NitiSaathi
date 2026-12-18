@@ -26,6 +26,11 @@ existing LLM provider is configured as Gemini, the grounded evidence is sent
 to Gemini for structured explanation. Sarvam/Gemini output is constrained to
 the retrieved source passages.
 
+Gemini Search grounding requires an eligible Google API project and can return
+quota or billing errors. The README links to Google's current pricing and rate
+limits. PDF answer fallback to Gemini is disabled by default; set
+`LLM_FALLBACK_ENABLED=true` only when that extra provider usage is intended.
+
 ## Source policy
 
 - HTTPS government domains under \`.gov.in\` and \`.nic.in\`, plus PIB, are

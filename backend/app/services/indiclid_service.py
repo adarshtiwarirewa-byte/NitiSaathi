@@ -1,6 +1,16 @@
 
-from pathlib import Path
 import re
+
+from backend.app.services.indiclid_assets import (
+    BERT_PATH,
+    FTR_PATH,
+    FTN_PATH,
+    MODEL_ROOT,
+    PROJECT_ROOT,
+    REQUIRED_MODEL_PATHS,
+    TOKENIZER_PATH,
+    missing_model_paths,
+)
 
 import fasttext_new
 fasttext_new.install_as_fasttext()
@@ -13,35 +23,6 @@ from transformers import (
     BertForSequenceClassification,
     PreTrainedTokenizerFast,
 )
-
-
-# --------------------------------------------------
-# Project paths
-# --------------------------------------------------
-
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-
-MODEL_ROOT = PROJECT_ROOT / "data" / "models" / "indiclid"
-
-FTN_PATH = (
-    MODEL_ROOT
-    / "indiclid-ftn"
-    / "model_baseline_roman.bin"
-)
-
-FTR_PATH = (
-    MODEL_ROOT
-    / "indiclid-ftr"
-    / "model_baseline_roman.bin"
-)
-
-BERT_PATH = (
-    MODEL_ROOT
-    / "indiclid-bert"
-    / "basline_nn_simple.pt"
-)
-
-TOKENIZER_PATH = MODEL_ROOT / "tokenizer"
 
 
 # --------------------------------------------------
@@ -281,7 +262,14 @@ class IndicLIDService:
         return label
 
     def predict_fasttext(self, model, text: str):
-        """Return the top fastText label and its raw score."""
+        """Return the top fastText label and its raw score.
+
+        fastText accepts one line per prediction. PDF extraction can produce
+        line breaks inside a detected language segment, so collapse all
+        whitespace before passing text to the model.
+        """
+
+        text = " ".join(text.split())
 
         labels, scores = model.predict(text, k=1)
 

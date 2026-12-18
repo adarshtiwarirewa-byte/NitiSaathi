@@ -3,7 +3,8 @@ import io
 import json
 
 import pymupdf as fitz
-from fastapi import UploadFile
+import pytest
+from fastapi import HTTPException, UploadFile
 
 from backend.app.services import ingestion
 from backend.app.services.ocr_service import OCRPageResult
@@ -121,6 +122,39 @@ def test_ingestion_automatically_selects_ocr_language_and_preserves_text(
     assert result["page_previews"][1]["page_languages"] == ["eng"]
 
     assert extracted["policy_document"]["source_languages"] == ["eng"]
+
+
+def test_index_failure_rolls_back_saved_files(monkeypatch, tmp_path):
+    pdf_bytes = fitz.open()
+    page = pdf_bytes.new_page()
+    page.insert_text((72, 72), "A readable policy passage for the indexing rollback test.")
+    source = pdf_bytes.tobytes()
+    pdf_bytes.close()
+
+    upload_dir = tmp_path / "uploads"
+    processed_dir = tmp_path / "processed"
+    monkeypatch.setattr(ingestion, "UPLOAD_DIR", upload_dir)
+    monkeypatch.setattr(ingestion, "PROCESSED_DIR", processed_dir)
+    monkeypatch.setattr(
+        ingestion,
+        "index_chunks",
+        lambda _chunks: (_ for _ in ()).throw(RuntimeError("index failed")),
+    )
+    monkeypatch.setattr(ingestion, "delete_document_chunks", lambda _id: 0)
+
+    async def run():
+        return await ingestion.ingest_pdf(
+            UploadFile(file=io.BytesIO(source), filename="rollback.pdf"),
+            FakeIndicLIDService(),
+        )
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(run())
+
+    assert error.value.status_code == 503
+
+    assert not list(upload_dir.glob("*"))
+    assert not list(processed_dir.glob("*"))
 
 def test_page_with_native_text_and_embedded_image_is_candidate_for_partial_ocr():
     document = fitz.open()

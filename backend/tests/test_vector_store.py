@@ -1,63 +1,87 @@
-
-from backend.app.services.vector_store import (
-    index_chunks,
-    get_collection
-)
+from backend.app.services import vector_store
 
 
-def test_vector_store():
+class FakeEmbeddingBatch:
+    def __init__(self, rows):
+        self.rows = rows
 
-    # Create sample chunks
-    chunks = [
+    def tolist(self):
+        return self.rows
+
+
+class FakeEmbeddingModel:
+    def encode(self, texts, **_kwargs):
+        return FakeEmbeddingBatch([[1.0, 0.0] for _ in texts])
+
+
+def _sample_chunks(document_id="test-document-001"):
+    return [
         {
             "chunk_id": "test-chunk-001",
-            "document_id": "test-document-001",
+            "document_id": document_id,
             "filename": "sample.pdf",
             "page_number": 1,
             "text": "Farmers receive financial assistance from the government.",
-            "word_count": 8
+            "word_count": 8,
         },
         {
             "chunk_id": "test-chunk-002",
-            "document_id": "test-document-001",
+            "document_id": document_id,
             "filename": "sample.pdf",
             "page_number": 2,
             "text": "Eligible farmers can apply for government financial benefits.",
-            "word_count": 9
-        }
+            "word_count": 9,
+        },
     ]
 
-    # Generate embeddings and store chunks
-    result = index_chunks(chunks)
 
-    print("\nIndexing result:", result)
-
-    # Verify database storage
-    collection = get_collection()
-
-    print("Total stored chunks:", collection.count())
-
-    stored_data = collection.get(
-        ids=["test-chunk-001", "test-chunk-002"],
-        include=["documents", "metadatas"]
+def test_vector_store_indexes_and_deletes_only_target_document(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(vector_store, "CHROMA_DIR", tmp_path / "chroma")
+    monkeypatch.setattr(
+        vector_store,
+        "get_embedding_model",
+        lambda: FakeEmbeddingModel(),
     )
 
-    print("\nStored documents:")
+    result = vector_store.index_chunks(_sample_chunks())
+    collection = vector_store.get_collection()
 
-    for document, metadata in zip(
-        stored_data["documents"],
-        stored_data["metadatas"]
-    ):
-        print("\nText:", document)
-        print("Metadata:", metadata)
-
-    # Assertions
     assert result["success"] is True
     assert result["indexed_chunks"] == 2
-    assert len(stored_data["documents"]) == 2
+    assert collection.count() == 2
 
-    print("\nAll vector store tests passed!")
+    deleted = vector_store.delete_document_chunks("test-document-001")
+
+    assert deleted == 2
+    assert collection.count() == 0
 
 
-if __name__ == "__main__":
-    test_vector_store()
+def test_delete_document_chunks_preserves_other_documents(monkeypatch, tmp_path):
+    monkeypatch.setattr(vector_store, "CHROMA_DIR", tmp_path / "chroma")
+    monkeypatch.setattr(
+        vector_store,
+        "get_embedding_model",
+        lambda: FakeEmbeddingModel(),
+    )
+    chunks = _sample_chunks("document-to-delete") + [
+        {
+            "chunk_id": "other-chunk",
+            "document_id": "keep-this-document",
+            "filename": "keep.pdf",
+            "page_number": 1,
+            "text": "This passage belongs to another policy.",
+            "word_count": 6,
+        }
+    ]
+    vector_store.index_chunks(chunks)
+
+    deleted = vector_store.delete_document_chunks("document-to-delete")
+
+    remaining = vector_store.get_collection().get(
+        where={"document_id": "keep-this-document"},
+        include=["metadatas"],
+    )
+    assert deleted == 2
+    assert remaining["ids"] == ["other-chunk"]

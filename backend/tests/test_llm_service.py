@@ -51,6 +51,12 @@ def test_sarvam_failure_falls_back_to_gemini(monkeypatch):
     assert llm_service.generate_answer("Q", [{"text": "evidence"}]) is sentinel
 
 
+def test_fallback_is_disabled_by_default(monkeypatch):
+    monkeypatch.delenv("LLM_FALLBACK_ENABLED", raising=False)
+
+    assert llm_service._fallback_enabled() is False
+
+
 def test_sarvam_failure_does_not_fallback_when_disabled(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "sarvam")
     monkeypatch.setenv("LLM_FALLBACK_ENABLED", "false")

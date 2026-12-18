@@ -1,8 +1,12 @@
 from types import SimpleNamespace
 
+import pytest
+
+from backend.app.services import web_research_service
 from backend.app.services.web_research_service import (
     _classify_url,
     _grounded_sources,
+    WebResearchUnavailableError,
 )
 
 
@@ -52,3 +56,24 @@ def test_extracts_only_sources_with_grounded_segments():
     assert chunks[0]["text"] == "Eligibility evidence."
     assert chunks[0]["source_url"] == "https://pmkisan.gov.in/"
     assert sources[0]["source_number"] == 1
+def test_search_quota_error_explains_free_tier_and_pdf_fallback(monkeypatch):
+    class QuotaError(RuntimeError):
+        code = 429
+
+    class Models:
+        def generate_content(self, **_kwargs):
+            raise QuotaError("RESOURCE_EXHAUSTED")
+
+    monkeypatch.setattr(
+        web_research_service,
+        "get_gemini_client",
+        lambda: SimpleNamespace(models=Models()),
+    )
+
+    with pytest.raises(WebResearchUnavailableError) as error:
+        web_research_service.research_policy("Who is eligible?")
+
+    message = str(error.value)
+    assert "paid-tier Google AI Studio project" in message
+    assert "Free-tier projects cannot use this API feature" in message
+    assert "upload a PDF" in message

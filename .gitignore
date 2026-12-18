@@ -24,3 +24,5 @@ data/ocr/tessdata/
 # Frontend dependencies and build output
 frontend/node_modules/
 frontend/dist/
+.vscode/settings.json
+/output/

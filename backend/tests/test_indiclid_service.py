@@ -68,6 +68,7 @@ TEST_CASES = [
     "text, expected_language, expected_model",
     TEST_CASES,
 )
+@pytest.mark.integration
 def test_language_detection(
     indiclid_service,
     text,
@@ -81,6 +82,25 @@ def test_language_detection(
     assert isinstance(result["detection_raw_score"], float)
 
 
+@pytest.mark.integration
 def test_empty_text_rejected(indiclid_service):
     with pytest.raises(ValueError):
         indiclid_service.detect("   ")
+
+
+def test_fasttext_prediction_flattens_pdf_line_breaks():
+    class FakeFastTextModel:
+        def predict(self, text, k):
+            assert text == "Policy benefits are available to applicants."
+            assert k == 1
+            return (["__label__eng_Latn"], [0.99])
+
+    service = IndicLIDService.__new__(IndicLIDService)
+
+    label, score = service.predict_fasttext(
+        FakeFastTextModel(),
+        "Policy benefits are available\n\tto applicants.",
+    )
+
+    assert label == "eng_Latn"
+    assert score == 0.99

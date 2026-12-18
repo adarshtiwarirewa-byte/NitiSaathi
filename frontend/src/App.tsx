@@ -270,6 +270,49 @@ function App() {
     return data.documents;
   };
 
+  const removeDocument = async (id: string) => {
+    const selected = documents.find((document) => document.document_id === id);
+    const name = selected?.filename ?? "this policy";
+    if (!window.confirm(`Remove ${name} and its saved local data?`)) return;
+
+    stopSpeech();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_URL}/documents/${id}`, {
+        method: "DELETE",
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(
+          getApiErrorMessage(payload, "Could not remove this saved policy."),
+        );
+      }
+
+      if (documentId === id) {
+        setDocumentId("");
+        setAnswer(null);
+        setPage(null);
+        setPageDocumentId("");
+      }
+      try {
+        await refreshDocuments();
+        setNotice(`${name} and its saved local data were removed.`);
+      } catch {
+        setError(`${name} was removed, but the policy library could not refresh.`);
+      }
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Could not remove this saved policy.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const stopSpeech = () => {
     speechAbortRef.current?.abort();
     speechAbortRef.current = null;
@@ -290,11 +333,29 @@ function App() {
       try {
         const response = await fetch(`${API_URL}/health`);
         if (!response.ok) throw new Error("Backend unavailable");
+        const health = (await response.json()) as {
+          capabilities?: Record<string, boolean>;
+        };
         await refreshDocuments();
 
         if (mounted) {
           // No auto-selected PDF: an empty selection starts web research.
           setApiStatus("online");
+          const capabilities = health.capabilities ?? {};
+          const setupNotes: string[] = [];
+          if (capabilities.pdf_language_detection === false) {
+            setupNotes.push("PDF upload needs the local IndicLID model files.");
+          }
+          if (capabilities.document_answers === false) {
+            setupNotes.push("PDF answers need the configured answer-provider key.");
+          }
+          if (capabilities.web_research === false) {
+            setupNotes.push("Web research needs GEMINI_API_KEY.");
+          }
+          if (capabilities.text_to_speech === false) {
+            setupNotes.push("Read-aloud needs SARVAM_API_KEY.");
+          }
+          setNotice(setupNotes.join(" "));
         }
       } catch {
         if (mounted) setApiStatus("offline");
@@ -577,26 +638,24 @@ function App() {
     apiStatus === "checking"
       ? "Connecting"
       : apiStatus === "online"
-        ? "System online"
+        ? "API online"
         : "Backend offline";
 
   return (
     <div className="app-shell">
       <header className="navbar">
         <a className="brand" href="#top" aria-label="NitiSaathi home">
-          <span className="brand-mark">न</span>
+          <span className="brand-mark">N</span>
           <span>
             <strong>NitiSaathi</strong>
             <small>POLICY CLARITY FOR EVERYONE</small>
           </span>
         </a>
-        <nav className="nav-links">
-          <a href="#how-it-works">How it works</a>
-          <a href="#trust">Our commitment</a>
-        </nav>
         <div className="api-indicator">
           <span className={`status-dot ${apiStatus}`} />
-          {statusLabel}
+          <span title="This checks the API process. Provider access and quota are checked when you use a feature.">
+            {statusLabel}
+          </span>
         </div>
       </header>
 
@@ -605,47 +664,42 @@ function App() {
           <div className="hero-copy">
             <div className="eyebrow">
               <span className="eyebrow-line" />
-              POLICIES, RIGHTS & SCHEMES — MADE HUMAN
+              POLICY RESEARCH · MULTILINGUAL ACCESS
             </div>
-            <h1>
-              Know what the policy means.
-              <br />
-              <span>Find your next step.</span>
-            </h1>
+            <h1>Understand government policy.</h1>
             <p className="hero-description">
-              Turn government notifications, welfare schemes and public rules
-              into clear explanations in your language, with every key point
-              linked to its source page.
+              Search policy documents, find supporting evidence, and get a clear
+              explanation in your language with links back to the source.
             </p>
             <div className="hero-tags">
-              <span>9 Indian languages</span>
-              <span>Page-linked evidence</span>
-              <span>AI voice narration</span>
+              <span>Nine Indian languages</span>
+              <span>Page-linked sources</span>
+              <span>PDF and web research</span>
             </div>
           </div>
 
           <aside className="trust-card">
             <div className="trust-icon">✓</div>
-            <h3>Built around the source</h3>
+            <h3>Evidence-led explanations</h3>
             <p>
-              We find relevant passages first, then explain what they say in
-              everyday language.
+              Each answer is grounded in retrieved source material and points
+              back to the pages or sites that support it.
             </p>
             <div className="trust-divider" />
-            <div className="trust-point"><span>01</span>Evidence before answers</div>
-            <div className="trust-point"><span>02</span>Explicit facts vs interpretation</div>
-            <div className="trust-point"><span>03</span>Honest when information is missing</div>
+            <div className="trust-point"><span>01</span>Sources linked to key claims</div>
+            <div className="trust-point"><span>02</span>Facts separated from interpretation</div>
+            <div className="trust-point"><span>03</span>Missing details called out</div>
           </aside>
         </section>
 
         <section className="workspace" id="how-it-works">
           <div className="section-heading">
             <div>
-              <span className="section-eyebrow">YOUR POLICY DESK</span>
-              <h2>Understand a policy.</h2>
-              <p>Choose a PDF or ask without one. NitiSaathi will find the evidence.</p>
+              <span className="section-eyebrow">WORKSPACE</span>
+              <h2>Research a policy</h2>
+              <p>Select a policy document or ask a question using web research.</p>
             </div>
-            <span className="step-label">2 SIMPLE STEPS</span>
+            <span className="step-label">SELECT A SOURCE · ASK A QUESTION</span>
           </div>
 
           <div className="workspace-grid">
@@ -653,8 +707,8 @@ function App() {
               <div className="panel-heading">
                 <span className="step-number">01</span>
                 <div>
-                  <h3>Choose a document</h3>
-                  <p>Use a policy already here or upload a PDF.</p>
+                  <h3>Select a source</h3>
+                  <p>Choose a saved policy or add a PDF.</p>
                 </div>
               </div>
 
@@ -680,6 +734,16 @@ function App() {
                       </option>
                     ))}
                   </select>
+                  {documentId && (
+                    <button
+                      className="remove-document-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void removeDocument(documentId)}
+                    >
+                      Remove selected policy
+                    </button>
+                  )}
                   <div className="or-divider"><span>OR ADD A POLICY</span></div>
                 </>
               )}
@@ -697,7 +761,18 @@ function App() {
                 type="button"
                 disabled={busy}
               >
-                <span className="upload-icon">{file ? "✓" : "↑"}</span>
+                <span className="upload-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    {file ? (
+                      <path d="m5 12.5 4.2 4.2L19 7" />
+                    ) : (
+                      <>
+                        <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" />
+                        <path d="M4.5 15.5v3A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-3" />
+                      </>
+                    )}
+                  </svg>
+                </span>
                 {file ? (
                   <>
                     <strong>{file.name}</strong>
@@ -734,8 +809,8 @@ function App() {
               <div className="panel-heading">
                 <span className="step-number">02</span>
                 <div>
-                  <h3>Ask what matters to you</h3>
-                  <p>Pick a language and start with a real-world question.</p>
+                  <h3>Ask a policy question</h3>
+                  <p>Choose the response language and ask in your own words.</p>
                 </div>
               </div>
 
@@ -805,7 +880,7 @@ function App() {
                   ? "Using your selected PDF · Shortcut: Ctrl + Enter"
                   : file
                     ? "Add this PDF to use it, or clear the selection to research the web."
-                    : "No PDF selected — NitiSaathi will automatically research reliable web sources."}
+                    : "No PDF selected — this question will use web research."}
               </p>
             </section>
           </div>

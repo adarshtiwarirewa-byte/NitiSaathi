@@ -1,27 +1,30 @@
-name: Web Research Feature Checks
+name: NitiSaathi CI
 
 on:
   push:
     branches:
-      - feature/web-research-mode
+      - main
+      - "feature/**"
+      - "fix/**"
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 jobs:
-  backend-research-tests:
+  backend-unit-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install lightweight backend test dependencies
+      - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install fastapi==0.162.0 pydantic==2.14.2 python-dotenv==1.2.4 httpx==0.28.1 google-genai==2.34.0 pytest==9.2.0
-      - name: Test web research source filtering and grounding
-        run: pytest backend/tests/test_web_research_service.py -q
+          pip install -r requirements.txt
+      - name: Run backend unit tests
+        run: python -m pytest -q
 
   frontend-build:
     runs-on: ubuntu-latest
@@ -35,6 +38,9 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
       - name: Build frontend
         working-directory: frontend
         run: npm run build

@@ -4,7 +4,9 @@ NitiSaathi uses local Tesseract OCR as a fallback for PDF pages that have no usa
 
 ## Local setup
 
-Install the Tesseract OCR engine on the backend machine. On Windows, the [UB Mannheim installer](https://github.com/UB-Mannheim/tesseract/wiki) provides Tesseract builds. Then run `scripts/install_ocr_language_data.ps1` to download the small, fast language models for English and the eight Indic speech languages currently enabled in Bulbul v4. The model data is kept under ignored `data/ocr/tessdata/`, not in Git. Additional OCR languages require a code mapping and a model file before use. Run `tesseract --list-langs` to check system-installed packs. PyMuPDF invokes Tesseract directly; a Python wrapper package is not needed. See the [PyMuPDF Tesseract language pack setup](https://pymupdf.readthedocs.io/en/latest/ocr/tesseract-language-packs.html).
+Install the Tesseract OCR engine on the backend machine. On Windows, the [UB Mannheim installer](https://github.com/UB-Mannheim/tesseract/wiki) provides Tesseract builds. Then run `.scriptsinstall_ocr_language_data.ps1` from the project root to download the small, fast language models for English and the eight Indic speech languages currently enabled in Bulbul v4. The model data is kept under ignored `data/ocr/tessdata/`, not in Git. Additional OCR languages require a code mapping and a model file before use. Run `tesseract --list-langs` to check system-installed packs. PyMuPDF invokes Tesseract directly; a Python wrapper package is not needed. See the [PyMuPDF Tesseract language pack setup](https://pymupdf.readthedocs.io/en/latest/ocr/tesseract-language-packs.html).
+
+The separate IndicLID language-identification weights are also excluded from Git. Install them with `python scripts/setup_indiclid_models.py` before uploading PDFs. That script retrieves the official [AI4Bharat IndicLID v1.0 release](https://github.com/AI4Bharat/IndicLID#download-indiclid-model) and a pinned [IndicBERTv2 tokenizer snapshot](https://huggingface.co/ai4bharat/IndicBERTv2-MLM-only/tree/9f78b63c989dcd48a5607993da812ed269ef42ae).
 
 If PyMuPDF cannot find the language-data folder, set `TESSDATA_PREFIX` in the backend environment (an example is in `.env.example`).
 
@@ -15,7 +17,7 @@ The backend currently maps English, Hindi, Bengali, Gujarati, Kannada, Marathi, 
 `POST /documents/upload` accepts multipart form data:
 
 - `file`: a PDF (existing 20 MB backend limit)
-- `document_language`: the source document language, such as `en-IN`, `hi-IN`, `ta-IN`, or `bn-IN`. It defaults to `en-IN` for existing clients. Mixed English/Hindi pages can use `en-IN+hi-IN`.
+- `document_language`: the source document language, such as `en-IN`, `hi-IN`, `ta-IN`, or `bn-IN`. It defaults to `auto`, which selects OCR languages from the page script. Mixed English/Hindi pages can use `en-IN+hi-IN`.
 
 The frontend should send the language in which the PDF is written. This is an OCR hint; IndicLID still detects languages from the extracted chunks afterward.
 
