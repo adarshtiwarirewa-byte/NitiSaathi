@@ -39,6 +39,8 @@ On Linux or macOS, create the environment with `python3.12 -m venv .venv`, activ
 
 Open `.env` and add your own keys. `SARVAM_API_KEY` enables the default PDF answer provider and speech. `GEMINI_API_KEY` enables web research. The health endpoint reports which features are configured without returning any key values.
 
+For a deployed frontend, set `FRONTEND_URL` in the backend environment to its origin. Multiple origins can be comma-separated; local Vite origins remain allowed automatically.
+
 For PDF pages that are scans, install the Tesseract OCR engine and then run:
 
 ```powershell
@@ -101,7 +103,7 @@ GitHub Actions runs the backend unit suite, frontend lint, and production build 
 
 ## Branch workflow
 
-Keep `main` as the stable default branch. The current `feature/web-research-mode` branch has diverged from `main`; reconcile the two and resolve overlaps before expecting its pull request to merge cleanly. Create each future `feature/<name>` or `fix/<name>` branch from the latest `main`; see [CONTRIBUTING.md](CONTRIBUTING.md) for the current integration note and commands.
+Keep `main` as the stable default branch. The current `feature/web-research-mode` branch has been reconciled with `main`; open its pull request into `main` after the checks pass. Create each future `feature/<name>` or `fix/<name>` branch from the latest `main`; see [CONTRIBUTING.md](CONTRIBUTING.md) for the integration history and commands.
 
 ## Project boundaries
 

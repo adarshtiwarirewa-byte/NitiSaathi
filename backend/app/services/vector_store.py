@@ -2,8 +2,6 @@
 from pathlib import Path
 from functools import lru_cache
 
-import chromadb
-from sentence_transformers import SentenceTransformer
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -27,6 +25,8 @@ def get_embedding_model():
     """
     Load the embedding model once and reuse it.
     """
+    from sentence_transformers import SentenceTransformer
+
     return SentenceTransformer(MODEL_NAME)
 
 
@@ -35,6 +35,8 @@ def get_collection():
     Connect to the persistent ChromaDB database.
     """
     CHROMA_DIR.mkdir(parents=True, exist_ok=True)
+
+    import chromadb
 
     client = chromadb.PersistentClient(
         path=str(CHROMA_DIR)
@@ -117,6 +119,8 @@ def delete_document_chunks(document_id: str) -> int:
     """Delete all indexed passages belonging to one local document."""
     if not CHROMA_DIR.exists():
         return 0
+
+    import chromadb
 
     client = chromadb.PersistentClient(path=str(CHROMA_DIR))
     existing = {

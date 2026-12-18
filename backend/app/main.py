@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 
-from backend.app.services.indiclid_service import missing_model_paths
+from backend.app.services.indiclid_assets import missing_model_paths
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -49,12 +49,23 @@ app = FastAPI(
 )
 
 
-# Allow our React frontend to communicate with the backend.
+# Allow local development and the deployed React frontend to call the API.
+# FRONTEND_URL may contain a comma-separated list of deployed frontend origins.
+frontend_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "FRONTEND_URL",
+        "https://nitisaathi-frontend.onrender.com",
+    ).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        *frontend_origins,
     ],
     allow_credentials=True,
     allow_methods=["*"],

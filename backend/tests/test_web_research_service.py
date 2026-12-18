@@ -56,8 +56,6 @@ def test_extracts_only_sources_with_grounded_segments():
     assert chunks[0]["text"] == "Eligibility evidence."
     assert chunks[0]["source_url"] == "https://pmkisan.gov.in/"
     assert sources[0]["source_number"] == 1
-
-
 def test_search_quota_error_explains_free_tier_and_pdf_fallback(monkeypatch):
     class QuotaError(RuntimeError):
         code = 429
